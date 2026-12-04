@@ -7,13 +7,13 @@ export const profile = {
   email: 'ishaan.verma2003@gmail.com',
   phone: '+91 9811540193',
   github: 'https://github.com/IshaanVerma2204',
-  linkedin: 'https://linkedin.com',
+  linkedin: 'https://www.linkedin.com/in/ishaan-verma-0b05b0281',
   summary:
     'CS undergrad at VIT Bhopal building end-to-end AI products: multi-agent orchestration, RAG pipelines, LLM infrastructure, and the full-stack platforms that put them in front of real users.',
 };
 
 export const stats = [
-  { value: 3, suffix: '', label: 'Internships' },
+  { value: 2, suffix: '', label: 'Internships' },
   { value: 12, suffix: '', label: 'Projects shipped' },
   { value: 500, suffix: '+', label: 'DSA problems solved' },
   { value: 8.96, suffix: '', label: 'CGPA at VIT', decimals: 2 },
@@ -52,18 +52,6 @@ export const experience: Experience[] = [
       'Built out mentorship operations covering 2,500+ sessions and 760+ booking slots.',
     ],
     stack: ['AWS Lambda', 'API Gateway', 'DynamoDB', 'S3', 'SQS', 'LLMs', 'Serverless'],
-  },
-  {
-    company: 'Zetheta Algorithms',
-    role: 'Full Stack Developer',
-    period: 'Jul 2026 – Present',
-    location: 'Remote',
-    points: [
-      'Developed a production-style stock screener dashboard supporting 5,000+ simulated stocks with advanced search, filtering, sorting, pagination, and persistent watchlists.',
-      'Built an interactive analytics dashboard with portfolio insights, market overview, sector allocation, and stock detail visualisations using Recharts.',
-      'Designed a responsive, component-driven architecture with Zustand for state management, deployed on Vercel.',
-    ],
-    stack: ['React', 'Next.js', 'TypeScript', 'Zustand', 'Recharts', 'Tailwind CSS', 'Vercel'],
   },
   {
     company: 'MPOnline Limited',
