@@ -55,7 +55,68 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/* Soft aurora glow at the top of the hero */
+.aurora {
+  background:
+    radial-gradient(closest-side, rgba(255, 107, 44, 0.22), transparent),
+    radial-gradient(closest-side at 30% 60%, rgba(96, 165, 250, 0.10), transparent),
+    radial-gradient(closest-side at 70% 60%, rgba(52, 211, 153, 0.08), transparent);
+  filter: blur(40px);
+  animation: aurora 14s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from { transform: translateX(-50%) scale(1) rotate(0deg); }
+  to { transform: translateX(-46%) scale(1.15) rotate(6deg); }
+}
+
+.outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px #4a4a4f;
+}
+
+/* Cards that glow under the cursor (border + fill) */
+.spot { position: relative; isolation: isolate; --spot: #ff6b2c; }
+.spot::before,
+.spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+  z-index: 0;
+}
+.spot::before {
+  background: radial-gradient(420px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--spot) 9%, transparent), transparent 45%);
+}
+.spot::after {
+  padding: 1px;
+  background: radial-gradient(320px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--spot) 75%, transparent), transparent 45%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.spot:hover::before,
+.spot:hover::after { opacity: 1; }
+.spot > * { position: relative; z-index: 1; }
+.spot > .absolute { position: absolute; }
+
+/* Dotted map texture */
+.dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 14px 14px;
+  -webkit-mask-image: radial-gradient(circle at 80% 30%, #000, transparent 75%);
+  mask-image: radial-gradient(circle at 80% 30%, #000, transparent 75%);
+}
+
+/* Agent graph animations */
+.dash-flow { animation: dash 1.2s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -24; } }
+.pulse-soft { animation: pulse-soft 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse-soft { 0%, 100% { opacity: 0.12; transform: scale(1); } 50% { opacity: 0.3; transform: scale(1.06); } }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-marquee, .animate-ping { animation: none; }
+  .animate-marquee, .animate-marquee-rev, .animate-ping, .aurora, .dash-flow, .pulse-soft { animation: none; }
 }

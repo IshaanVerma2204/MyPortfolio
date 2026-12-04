@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion, AnimatePresence, MotionConfig, useInView, useScroll, useSpring } from 'framer-motion';
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { motion, AnimatePresence, MotionConfig, useInView, useScroll, useSpring, useMotionValue } from 'framer-motion';
 import {
   Github, Linkedin, Mail, ArrowUpRight, ArrowRight, Menu, X, MapPin, Copy, Check, GraduationCap, Award,
 } from 'lucide-react';
@@ -66,6 +66,80 @@ function Clock() {
   const [t, setT] = useState(fmt);
   useEffect(() => { const i = setInterval(() => setT(fmt()), 15000); return () => clearInterval(i); }, []);
   return <span>{t} IST</span>;
+}
+
+// Pulls its child gently toward the pointer.
+function Magnetic({ children }: { children: ReactNode }) {
+  const x = useMotionValue(0), y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 200, damping: 15 }), sy = useSpring(y, { stiffness: 200, damping: 15 });
+  return (
+    <motion.div className="inline-block" style={{ x: sx, y: sy }}
+      onPointerMove={e => {
+        if (e.pointerType !== 'mouse') return;
+        const r = e.currentTarget.getBoundingClientRect();
+        x.set((e.clientX - r.left - r.width / 2) * 0.3); y.set((e.clientY - r.top - r.height / 2) * 0.4);
+      }}
+      onPointerLeave={() => { x.set(0); y.set(0); }}>
+      {children}
+    </motion.div>
+  );
+}
+
+// Animated multi-agent pipeline shown beside the name in the hero.
+function AgentGraph() {
+  const nodes = [
+    { id: 'q', x: 210, y: 34, label: 'user query' },
+    { id: 'p', x: 210, y: 118, label: 'planner' },
+    { id: 'r', x: 92, y: 204, label: 'retriever · pgvector' },
+    { id: 't', x: 328, y: 204, label: 'tools · APIs' },
+    { id: 'l', x: 210, y: 290, label: 'LLM', hot: true },
+    { id: 'h', x: 210, y: 374, label: 'human review ✓' },
+  ];
+  const edges = [
+    'M210 52 L210 100', 'M190 136 C150 160 100 170 92 186', 'M230 136 C270 160 320 170 328 186',
+    'M92 222 C100 250 170 262 196 272', 'M328 222 C320 250 250 262 224 272', 'M210 308 L210 356',
+  ];
+  return (
+    <svg viewBox="0 0 420 400" className="w-full max-w-[440px] ml-auto" aria-hidden>
+      <defs>
+        <radialGradient id="pk"><stop offset="0%" stopColor="#ffb08a" /><stop offset="100%" stopColor="#ff6b2c" stopOpacity="0" /></radialGradient>
+      </defs>
+      {edges.map((d, i) => (
+        <g key={i}>
+          <path d={d} fill="none" stroke="#2c2c31" strokeWidth="1.5" />
+          <path d={d} fill="none" stroke="#ff6b2c" strokeOpacity="0.5" strokeWidth="1.5" strokeDasharray="4 8" className="dash-flow" />
+          <circle r="5" fill="url(#pk)">
+            <animateMotion dur="2.4s" repeatCount="indefinite" begin={`${i * 0.4}s`} path={d} />
+          </circle>
+        </g>
+      ))}
+      {nodes.map(n => {
+        const w = n.label.length * 7.4 + 28;
+        return (
+          <g key={n.id} transform={`translate(${n.x - w / 2} ${n.y - 18})`}>
+            {n.hot && <rect x="-6" y="-6" width={w + 12} height="48" rx="24" fill="#ff6b2c" opacity="0.15" className="pulse-soft" />}
+            <rect width={w} height="36" rx="18" fill={n.hot ? '#ff6b2c' : '#141417'} stroke={n.hot ? '#ff6b2c' : '#2c2c31'} />
+            <text x={w / 2} y="23" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="12" fill={n.hot ? '#0a0a0b' : '#d8d7d2'} fontWeight={n.hot ? 600 : 400}>{n.label}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// Sets --x/--y on the hovered .spot card so CSS can draw a glow under the cursor.
+function useSpotlight() {
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.('.spot') as HTMLElement | null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--x', `${e.clientX - r.left}px`);
+      el.style.setProperty('--y', `${e.clientY - r.top}px`);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, []);
 }
 
 // ─── Navbar ───────────────────────────────────────────────────────────────────
@@ -157,6 +231,7 @@ function Hero() {
     <section id="top" ref={ref} className="relative min-h-[100svh] flex flex-col justify-center pt-28 pb-16 px-5 sm:px-8 overflow-hidden">
       <div className="hero-grid absolute inset-0 pointer-events-none" />
       <div className="hero-spotlight absolute inset-0 pointer-events-none" />
+      <div className="aurora absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] pointer-events-none" />
       <div className="relative max-w-6xl mx-auto w-full">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}
           className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-line bg-surface/70 backdrop-blur text-xs text-muted mb-10">
@@ -167,15 +242,22 @@ function Hero() {
           Open to full-time roles &amp; collaborations
         </motion.div>
 
-        <h1 className="font-display font-semibold tracking-tight text-ink leading-[0.95] text-[18vw] sm:text-[11vw] lg:text-[8.5rem]">
-          {['Ishaan', 'Verma'].map((w, i) => (
-            <span key={w} className="block overflow-hidden">
-              <motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.1 + i * 0.08, ease }}>
-                {i === 1 ? <>{w}<span className="text-accent">.</span></> : w}
-              </motion.span>
-            </span>
-          ))}
-        </h1>
+        <div className="grid lg:grid-cols-12 items-center gap-6">
+          <div className="lg:col-span-7">
+        <h1 className="font-display font-semibold tracking-tight text-ink leading-[0.95] text-[18vw] sm:text-[11vw] lg:text-[8rem]">
+              {['Ishaan', 'Verma'].map((w, i) => (
+                <span key={w} className="block overflow-hidden">
+                  <motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.1 + i * 0.08, ease }}>
+                    {i === 1 ? <>{w}<span className="text-accent">.</span></> : w}
+                  </motion.span>
+                </span>
+              ))}
+            </h1>
+          </div>
+          <motion.div className="hidden lg:block lg:col-span-5" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: 0.35, ease }}>
+            <AgentGraph />
+          </motion.div>
+        </div>
 
         <div className="mt-10 grid md:grid-cols-12 gap-10 items-end">
           <motion.div className="md:col-span-7" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.4, ease }}>
@@ -184,9 +266,11 @@ function Hero() {
             </p>
             <p className="mt-5 text-muted max-w-lg leading-relaxed">{profile.summary}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#projects" className="group inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent text-bg font-semibold hover:bg-ink transition-colors">
-                See my work <ArrowRight size={17} className="group-hover:translate-x-1 transition-transform" />
-              </a>
+              <Magnetic>
+                <a href="#projects" className="group inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent text-bg font-semibold hover:bg-ink transition-colors shadow-[0_0_40px_-8px_rgba(255,107,44,0.7)]">
+                  See my work <ArrowRight size={17} className="group-hover:translate-x-1 transition-transform" />
+                </a>
+              </Magnetic>
               <a href={profile.github} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-ink hover:border-ink transition-colors">
                 <Github size={17} /> GitHub
               </a>
@@ -197,7 +281,7 @@ function Hero() {
           </motion.div>
 
           {current && (
-            <motion.a href="#work" className="md:col-span-5 group block rounded-2xl border border-line bg-surface/80 backdrop-blur p-6 hover:border-accent/60 transition-colors"
+            <motion.a href="#work" className="spot md:col-span-5 group block rounded-2xl border border-line bg-surface/80 backdrop-blur p-6 hover:border-accent/60 transition-colors"
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.55, ease }}>
               <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-widest text-muted">
                 <span>Currently</span>
@@ -224,31 +308,81 @@ function Hero() {
 
 function Marquee() {
   const items = [...marquee, ...marquee];
+  const row = (outline: boolean) => items.map((m, i) => (
+    <span key={i} className={`flex items-center gap-10 font-display text-2xl sm:text-4xl whitespace-nowrap ${outline ? 'outline-text' : 'text-ink/80'}`}>
+      {m}<span className="text-accent text-lg" style={{ WebkitTextStroke: 0 }}>✦</span>
+    </span>
+  ));
   return (
-    <div className="relative border-y border-line py-5 overflow-hidden bg-surface/40 marquee-mask">
-      <div className="flex w-max animate-marquee gap-10">
-        {items.map((m, i) => (
-          <span key={i} className="flex items-center gap-10 font-display text-2xl sm:text-3xl text-muted/80 whitespace-nowrap">
-            {m}<span className="text-accent text-lg">✦</span>
-          </span>
-        ))}
-      </div>
+    <div className="relative border-y border-line py-6 overflow-hidden bg-surface/40 marquee-mask space-y-4">
+      <div className="flex w-max animate-marquee gap-10">{row(false)}</div>
+      <div className="flex w-max animate-marquee-rev gap-10">{row(true)}</div>
     </div>
   );
 }
 
-function Stats() {
+function Bento() {
+  const [internships, projects, dsa, cgpa] = stats;
+  const card = 'spot rounded-3xl border border-line bg-surface p-6 sm:p-7 overflow-hidden';
   return (
-    <section className="px-5 sm:px-8 py-16 sm:py-20">
-      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 border-l border-t border-line">
-        {stats.map((s, i) => (
-          <Reveal key={s.label} delay={i * 0.06} className="border-r border-b border-line p-6 sm:p-8">
-            <p className="font-display text-4xl sm:text-5xl font-semibold text-ink tracking-tight">
-              <Counter value={s.value} suffix={s.suffix} decimals={s.decimals} />
+    <section id="about" className="px-5 sm:px-8 py-20 sm:py-28 scroll-mt-16">
+      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-6 gap-4">
+        <Reveal className={`${card} col-span-2 md:col-span-4 md:row-span-2 flex flex-col justify-between min-h-[320px]`}>
+          <p className="font-mono text-xs tracking-widest uppercase text-muted"><span className="text-accent">00</span> / About</p>
+          <div>
+            <p className="font-display text-2xl sm:text-[2rem] leading-snug text-ink">
+              I like the unglamorous parts of AI: <em className="font-serif text-accent">retrieval</em>, caching, queues, failover, and the review step that keeps a model honest.
             </p>
-            <p className="mt-2 text-sm text-muted">{s.label}</p>
-          </Reveal>
-        ))}
+            <p className="mt-5 text-muted leading-relaxed max-w-2xl">
+              Final-year CSE student at VIT Bhopal (graduating Jan 2027). I work across the stack, from Go and FastAPI services and Next.js frontends to vector databases and LangGraph agents. Right now I'm at Work2Hire, on the serverless AWS backend of an AI resume platform.
+            </p>
+          </div>
+        </Reveal>
+        <Reveal delay={0.05} className={`${card} md:col-span-2`}>
+          <p className="text-sm text-muted">{cgpa.label}</p>
+          <p className="mt-3 font-display text-5xl sm:text-6xl font-semibold text-ink tracking-tight"><Counter value={cgpa.value} suffix={cgpa.suffix} decimals={cgpa.decimals} /></p>
+          <div className="mt-4 h-1.5 rounded-full bg-line overflow-hidden">
+            <motion.div className="h-full bg-accent rounded-full" initial={{ width: 0 }} whileInView={{ width: '89.6%' }} viewport={{ once: true }} transition={{ duration: 1.4, ease }} />
+          </div>
+        </Reveal>
+        <Reveal delay={0.1} className={`${card} md:col-span-2`}>
+          <p className="text-sm text-muted">{dsa.label}</p>
+          <p className="mt-3 font-display text-5xl sm:text-6xl font-semibold text-ink tracking-tight"><Counter value={dsa.value} suffix={dsa.suffix} /></p>
+          <p className="mt-3 font-mono text-[11px] text-muted">LeetCode · GFG · Codeforces</p>
+        </Reveal>
+        <Reveal delay={0.05} className={`${card} col-span-2`}>
+          <p className="text-sm text-muted">Certified</p>
+          <div className="mt-4 space-y-3">
+            {[{ k: 'Oracle', v: 'Agentic AI Foundations', s: '92%' }, { k: 'AWS', v: 'Cloud Practitioner', s: '90%' }].map(c => (
+              <div key={c.k} className="flex items-center gap-3">
+                <span className="w-11 h-11 rounded-xl bg-bg border border-line grid place-items-center font-mono text-[11px] text-accent shrink-0">{c.k}</span>
+                <div className="flex-1 min-w-0"><p className="text-sm text-ink truncate">{c.v}</p><p className="text-xs text-muted">Score {c.s}</p></div>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+        <Reveal delay={0.1} className={`${card} col-span-1 md:col-span-2 relative`}>
+          <div className="dots absolute inset-0 opacity-60" />
+          <div className="relative">
+            <p className="text-sm text-muted">Based in</p>
+            <p className="mt-3 font-display text-2xl sm:text-3xl font-semibold text-ink">New Delhi</p>
+            <p className="mt-1 font-mono text-xs text-muted"><Clock /></p>
+            <span className="absolute right-0 top-1 flex w-3 h-3">
+              <span className="absolute inset-0 rounded-full bg-accent animate-ping opacity-60" />
+              <span className="relative w-3 h-3 rounded-full bg-accent" />
+            </span>
+          </div>
+        </Reveal>
+        <Reveal delay={0.15} className={`${card} col-span-1 md:col-span-2`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 h-full">
+            {[internships, projects].map(x => (
+              <div key={x.label}>
+                <p className="font-display text-4xl sm:text-5xl font-semibold text-ink"><Counter value={x.value} suffix={x.suffix} /></p>
+                <p className="mt-1 text-sm text-muted">{x.label}</p>
+              </div>
+            ))}
+          </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -278,7 +412,7 @@ function ExperienceRow({ job, i }: { job: Experience; i: number }) {
         {job.metrics && (
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-px rounded-2xl overflow-hidden border border-line bg-line">
             {job.metrics.map(m => (
-              <div key={m.label} className="bg-surface p-4">
+              <div key={m.label} className="bg-surface p-4 hover:bg-[#17171a] transition-colors">
                 <p className="font-display text-2xl sm:text-3xl font-semibold text-ink">{m.value}</p>
                 <p className="mt-1 text-xs text-muted">{m.label}</p>
               </div>
@@ -299,33 +433,66 @@ function ExperienceRow({ job, i }: { job: Experience; i: number }) {
   );
 }
 
+function Timeline() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 70%', 'end 60%'] });
+  const h = useSpring(scrollYProgress, { stiffness: 100, damping: 25 });
+  return (
+    <div ref={ref} className="relative border-b border-line pl-6 sm:pl-10">
+      <div className="absolute left-0 top-0 bottom-0 w-px bg-line" />
+      <motion.div className="absolute left-0 top-0 bottom-0 w-px bg-accent origin-top shadow-[0_0_12px_rgba(255,107,44,0.8)]" style={{ scaleY: h }} />
+      {experience.map((job, i) => (
+        <div key={job.company} className="relative">
+          <span className={`absolute -left-6 sm:-left-10 top-12 sm:top-[3.25rem] -translate-x-1/2 w-3 h-3 rounded-full border-2 ${job.current ? 'bg-accent border-accent shadow-[0_0_14px_rgba(255,107,44,0.9)]' : 'bg-bg border-muted'}`} />
+          <ExperienceRow job={job} i={i} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ─── Projects ─────────────────────────────────────────────────────────────────
 function FeaturedProject({ p, i }: { p: Project; i: number }) {
+  const c = p.color ?? '#ff6b2c';
   return (
     <Reveal delay={0.05}>
-      <a href={p.link} target="_blank" rel="noopener noreferrer"
-        className="group relative grid lg:grid-cols-12 gap-8 rounded-3xl border border-line bg-surface p-6 sm:p-10 overflow-hidden hover:border-accent/50 transition-colors">
-        <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-accent/0 group-hover:bg-accent/10 blur-3xl transition-colors duration-700 pointer-events-none" />
+      <a href={p.link} target="_blank" rel="noopener noreferrer" style={{ '--spot': c } as CSSProperties}
+        className="spot group relative grid lg:grid-cols-12 gap-8 rounded-3xl border border-line bg-surface p-6 sm:p-10 overflow-hidden transition-transform duration-500 hover:-translate-y-1">
+        <div className="absolute -right-32 -top-32 w-96 h-96 rounded-full blur-3xl opacity-[0.08] group-hover:opacity-20 transition-opacity duration-700 pointer-events-none" style={{ background: c }} />
+        <span className="absolute right-6 bottom-0 font-display font-bold text-[10rem] leading-none text-white/[0.025] select-none pointer-events-none translate-y-8">0{i + 1}</span>
         <div className="lg:col-span-7 relative">
           <div className="flex items-center gap-3 font-mono text-xs text-muted">
-            <span className="text-accent">0{i + 1}</span><span className="w-8 h-px bg-line" /><span>{p.type}</span>
+            <span style={{ color: c }}>0{i + 1}</span><span className="w-8 h-px bg-line" /><span>{p.type}</span>
           </div>
           <h3 className="mt-5 font-display text-4xl sm:text-5xl font-semibold text-ink tracking-tight flex items-center gap-3">
             {p.title}
-            <ArrowUpRight className="w-8 h-8 text-muted group-hover:text-accent group-hover:-translate-y-1 group-hover:translate-x-1 transition-all" />
+            <span className="w-11 h-11 rounded-full border border-line grid place-items-center group-hover:rotate-45 transition-transform duration-500" style={{ color: c }}>
+              <ArrowUpRight size={20} />
+            </span>
           </h3>
           <p className="mt-4 text-muted leading-relaxed max-w-xl">{p.desc}</p>
+          {p.flow && (
+            <div className="mt-6 flex flex-wrap items-center gap-y-2 font-mono text-[11px]">
+              {p.flow.map((f, k) => (
+                <span key={f} className="flex items-center">
+                  <span className="px-2.5 py-1 rounded-md border bg-bg/60 text-ink/90" style={{ borderColor: `${c}55` }}>{f}</span>
+                  {k < p.flow!.length - 1 && <span className="w-5 h-px mx-1 flow-line" style={{ background: `linear-gradient(90deg, ${c}, transparent)` }} />}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap gap-2">{p.tags.map(t => <Tag key={t}>{t}</Tag>)}</div>
         </div>
         <div className="lg:col-span-5 relative">
-          <div className="rounded-2xl border border-line bg-bg/70 p-5 font-mono text-[13px]">
-            <div className="flex gap-1.5 mb-4">
-              <span className="w-2.5 h-2.5 rounded-full bg-line" /><span className="w-2.5 h-2.5 rounded-full bg-line" /><span className="w-2.5 h-2.5 rounded-full bg-accent/70" />
+          <div className="rounded-2xl border border-line bg-bg/70 p-5 font-mono text-[13px] shadow-2xl">
+            <div className="flex items-center gap-1.5 mb-4">
+              <span className="w-2.5 h-2.5 rounded-full bg-line" /><span className="w-2.5 h-2.5 rounded-full bg-line" /><span className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />
+              <span className="ml-auto text-[10px] text-muted">{p.title.toLowerCase().replace(/\s+/g, '-')}</span>
             </div>
             <p className="text-muted/70">// highlights</p>
             <ul className="mt-2 space-y-3">
               {p.highlights?.map(h => (
-                <li key={h} className="flex gap-2 text-ink/85 leading-relaxed"><span className="text-accent">→</span>{h}</li>
+                <li key={h} className="flex gap-2 text-ink/85 leading-relaxed"><span style={{ color: c }}>→</span>{h}</li>
               ))}
             </ul>
           </div>
@@ -339,7 +506,7 @@ function SmallProject({ p, i }: { p: Project; i: number }) {
   return (
     <Reveal delay={(i % 4) * 0.05}>
       <a href={p.link} target="_blank" rel="noopener noreferrer"
-        className="group h-full flex flex-col rounded-2xl border border-line bg-surface/60 p-5 hover:bg-surface hover:border-ink/30 transition-colors">
+        className="spot group h-full flex flex-col rounded-2xl border border-line bg-surface/60 p-5 hover:bg-surface transition-all duration-300 hover:-translate-y-1">
         <div className="flex justify-between items-start gap-3">
           <p className="font-mono text-[11px] text-muted uppercase tracking-wider">{p.type}</p>
           <ArrowUpRight size={16} className="text-muted group-hover:text-accent shrink-0 transition-colors" />
@@ -368,6 +535,7 @@ function CopyEmail() {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 export default function App() {
+  useSpotlight();
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-bg text-ink font-sans selection:bg-accent selection:text-bg">
@@ -376,14 +544,12 @@ export default function App() {
         <main>
           <Hero />
           <Marquee />
-          <Stats />
+          <Bento />
 
           <section id="work" className="px-5 sm:px-8 py-20 sm:py-28 scroll-mt-16">
             <div className="max-w-6xl mx-auto">
               <SectionHead index="01" label="Experience" title={<>Where I've been <em className="font-serif font-normal text-accent">shipping</em></>} />
-              <div className="border-b border-line">
-                {experience.map((job, i) => <ExperienceRow key={job.company} job={job} i={i} />)}
-              </div>
+              <Timeline />
             </div>
           </section>
 
@@ -422,7 +588,7 @@ export default function App() {
               </div>
 
               <div className="mt-16 grid lg:grid-cols-2 gap-6">
-                <Reveal className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
+                <Reveal className="spot rounded-3xl border border-line bg-surface p-6 sm:p-8">
                   <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-muted"><GraduationCap size={16} className="text-accent" />Education</div>
                   <h3 className="mt-6 font-display text-2xl font-semibold text-ink">{education.school}</h3>
                   <p className="mt-1 text-muted">{education.degree}</p>
@@ -438,7 +604,7 @@ export default function App() {
                     </div>
                   </div>
                 </Reveal>
-                <Reveal delay={0.08} className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
+                <Reveal delay={0.08} className="spot rounded-3xl border border-line bg-surface p-6 sm:p-8">
                   <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-muted"><Award size={16} className="text-accent" />Certifications</div>
                   <ul className="mt-4">
                     {certs.map(c => (
@@ -469,7 +635,7 @@ export default function App() {
                   <p className="text-muted text-lg max-w-md">Open to full-time roles, internships, and interesting problems in AI systems and backend engineering.</p>
                   <a href={`mailto:${profile.email}`} className="mt-6 inline-block font-display text-2xl sm:text-4xl text-ink underline decoration-line decoration-2 underline-offset-8 hover:decoration-accent transition-colors break-all">{profile.email}</a>
                   <div className="mt-8 flex flex-wrap gap-3">
-                    <a href={`mailto:${profile.email}`} className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent text-bg font-semibold hover:bg-ink transition-colors"><Mail size={17} />Say hello</a>
+                    <Magnetic><a href={`mailto:${profile.email}`} className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent text-bg font-semibold hover:bg-ink transition-colors shadow-[0_0_40px_-8px_rgba(255,107,44,0.7)]"><Mail size={17} />Say hello</a></Magnetic>
                     <CopyEmail />
                   </div>
                 </div>

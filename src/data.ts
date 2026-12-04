@@ -73,6 +73,8 @@ export interface Project {
   year?: string;
   desc: string;
   highlights?: string[];
+  flow?: string[];
+  color?: string;
   tags: string[];
   link?: string;
 }
@@ -88,6 +90,8 @@ export const featuredProjects: Project[] = [
       'Structured clinical entity extraction with async Celery workflows',
       'Human-in-the-loop checkpoints for medication discrepancies and risk flags',
     ],
+    flow: ['Docs', 'Extract', 'pgvector', 'Agents', 'HITL review'],
+    color: '#34d399',
     tags: ['LangGraph', 'RAG', 'FastAPI', 'Next.js', 'pgvector', 'Celery', 'Docker'],
     link: 'https://github.com/IshaanVerma2204/medflow-ai',
   },
@@ -101,6 +105,8 @@ export const featuredProjects: Project[] = [
       'Lua token-bucket rate limiting and automated provider failover',
       'Next.js dashboard for traces, cache hit rate, latency, and cost saved',
     ],
+    flow: ['Request', 'Redis hit?', 'Semantic hit?', 'Rate limit', 'Provider'],
+    color: '#ff6b2c',
     tags: ['Go', 'Redis', 'PostgreSQL', 'pgvector', 'Next.js', 'Docker'],
     link: 'https://github.com/IshaanVerma2204/LLM-Gateway',
   },
@@ -114,6 +120,8 @@ export const featuredProjects: Project[] = [
       'Similarity-based ranking and genomic-profile matching',
       'Sub-50ms search latency, 90%+ matching precision',
     ],
+    flow: ['Profile', 'Embed', 'Qdrant', 'Rank', 'Matches'],
+    color: '#60a5fa',
     tags: ['Next.js', 'FastAPI', 'Qdrant', 'NLP Embeddings', 'TypeScript'],
     link: 'https://github.com/IshaanVerma2204/TrialBridge-AI',
   },

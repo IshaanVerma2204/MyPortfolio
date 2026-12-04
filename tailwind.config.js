@@ -19,6 +19,7 @@ export default {
       },
       animation: {
         marquee: 'marquee 40s linear infinite',
+        'marquee-rev': 'marquee 50s linear infinite reverse',
       },
       keyframes: {
         marquee: {
